@@ -12,7 +12,6 @@
 }:
 
 let
-  isDesktop = config.networking.hostName == "nixos";
   pkgs-unstable = import inputs.nixpkgs-unstable {
     system = pkgs.stdenv.hostPlatform.system;
     inherit (config.nixpkgs) config;
@@ -26,7 +25,9 @@ let
   # The server also hardcodes a 30-day lifetime for paired-client sessions
   # (DEFAULT_SESSION_TTL; no flag or setting), after which the app/phone shows
   # "nixos is offline ... did not accept this device" and has to be re-paired.
-  # Bump it to ~100 years. Rather than rebuild t3code from source, mirror the
+  # Linked environments (`t3 environment link`, see t3codePeerTunnel) get the
+  # same 30 days separately (MCP_CLIENT_SESSION_TTL), with no renewal.
+  # Bump both to ~100 years. Rather than rebuild t3code from source, mirror the
   # cached unwrapped output with symlinks, make the server's top-level .mjs
   # bundles real (patched) copies -- Node resolves imports from a module's
   # realpath, so they must all live in the same real dir -- and repoint
@@ -49,12 +50,14 @@ let
           cp --remove-destination "$(readlink "$f")" "$f"
           chmod u+w "$f"
         done
-        files=$(grep -l 'const DEFAULT_SESSION_TTL = days(30);' $dist/*.mjs || true)
-        if [ -z "$files" ]; then
-          echo "t3code: DEFAULT_SESSION_TTL = days(30) not found; update the patch" >&2
-          exit 1
-        fi
-        sed -i 's/const DEFAULT_SESSION_TTL = days(30);/const DEFAULT_SESSION_TTL = days(36500);/' $files
+        for ttl in DEFAULT_SESSION_TTL MCP_CLIENT_SESSION_TTL; do
+          files=$(grep -l "const $ttl = days(30);" $dist/*.mjs || true)
+          if [ -z "$files" ]; then
+            echo "t3code: $ttl = days(30) not found; update the patch" >&2
+            exit 1
+          fi
+          sed -i "s/const $ttl = days(30);/const $ttl = days(36500);/" $files
+        done
         rm $out/bin/t3
         makeWrapper ${lib.getExe pkgs-unstable.nodejs_26} $out/bin/t3 \
           --add-flags $dist/bin.mjs
@@ -87,8 +90,11 @@ let
       substituteInPlace src/cmdSwitches.js --replace-fail ${lib.escapeShellArg "join(paths.getAssetCachePath(), 'openh264', 'libopenh264-2.5.1-linux64.7.so')"} ${lib.escapeShellArg "(() => { const d = join(paths.getAssetCachePath(), 'openh264'); let f; try { f = require('fs').readdirSync(d).filter((x) => /^libopenh264-.*\\.so$/.test(x)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop(); } catch {} return join(d, f || 'libopenh264-2.5.1-linux64.7.so'); })()"}
     '';
   });
-  # Always-on T3 Code server (home-manager user unit, desktop only), so phones
-  # and other machines can reach it whether or not the desktop app is open.
+  # Always-on T3 Code server (home-manager user unit, on both graphical hosts),
+  # so phones and the other machine can reach it whether or not the app is
+  # open. The desktop and laptop servers are linked to each other (see
+  # t3codePeerTunnel below) so agents on either can start and message threads
+  # on the other.
   # Only one server may own ~/.t3, so this replaces the desktop app's own
   # backend: in the app, turn Settings -> "Local environment" OFF
   # (localEnvironmentEnabled = false in ~/.t3/userdata/desktop-settings.json);
@@ -125,6 +131,39 @@ let
       # children down; one OOM-killed agent must not take the server with it.
       KillMode = "mixed";
       OOMPolicy = "continue";
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+  # Linked T3 environments: the other graphical host's T3 server, forwarded to
+  # 127.0.0.1:3774 here over SSH. T3 refuses to link a peer over plain LAN
+  # http (the pairing code and session token would travel unencrypted) and
+  # only accepts loopback or Tailscale addresses, so the SSH tunnel provides
+  # the encryption and the loopback address. The link itself lives in ~/.t3
+  # (Settings -> Labs -> "Linked environments" on, then once per direction):
+  #   t3 environment link http://127.0.0.1:3774 --access full-access \
+  #     --pairing-code "$(ssh <peer> t3 pair | sed -n 's/^Token: //p')"
+  # Names come from the router's DNS. Uses connor's passphrase-less
+  # ~/.ssh/id_ed25519 (no agent in a user unit); keeps retrying while the
+  # other machine is off or away from home.
+  t3codePeer =
+    if config.networking.hostName == "nixos" then "laptop.localdomain" else "nixos.localdomain";
+  t3codePeerTunnel = {
+    Unit = {
+      Description = "SSH tunnel to ${t3codePeer}'s T3 Code server (127.0.0.1:3774)";
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      ExecStart = lib.concatStringsSep " " [
+        "${pkgs.openssh}/bin/ssh -N"
+        "-o BatchMode=yes -o IdentityAgent=none"
+        "-o StrictHostKeyChecking=accept-new"
+        "-o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=3"
+        "-o ExitOnForwardFailure=yes"
+        "-L 127.0.0.1:3774:127.0.0.1:3773"
+        "connor@${t3codePeer}"
+      ];
+      Restart = "always";
+      RestartSec = 30;
     };
     Install.WantedBy = [ "default.target" ];
   };
@@ -397,15 +436,16 @@ in
       "connor" = {
         imports = [ ../home.nix ];
         # Always-on T3 Code server; see the comment on t3codeService above.
-        systemd.user.services.t3code = lib.mkIf isDesktop t3codeService;
+        systemd.user.services.t3code = t3codeService;
+        systemd.user.services.t3code-peer-tunnel = t3codePeerTunnel;
       };
     };
     backupFileExtension = "backup";
   };
 
-  # Desktop: start connor's user manager at boot, before anyone logs in, so
-  # the always-on T3 Code server (t3codeService above) is reachable then too.
-  users.users.connor.linger = lib.mkIf isDesktop true;
+  # Start connor's user manager at boot, before anyone logs in, so the
+  # always-on T3 Code server (t3codeService above) is reachable then too.
+  users.users.connor.linger = true;
 
   fonts.packages = with pkgs; [
     nerd-fonts.fira-code
