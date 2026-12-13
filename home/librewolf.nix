@@ -1,8 +1,9 @@
 # LibreWolf browser — DECLARATIVE CONFIG LAYER ONLY.
 #
 # Replaced Floorp in Dec 2026 (nixpkgs dropped floorp-bin). The live profile
-# was carried over from ~/.floorp/default by scripts/migrate-floorp-to-librewolf.sh
-# (history, bookmarks, cookies/site data, open tabs, extensions, Sync login).
+# was carried over from ~/.floorp/default by a one-off migration script
+# (history, bookmarks, cookies/site data, open tabs, extensions, Sync login);
+# see `git log --diff-filter=D -- scripts/migrate-floorp-to-librewolf.sh`.
 #
 # Two-layer split (READ THIS BEFORE EDITING):
 #
