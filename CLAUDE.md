@@ -73,7 +73,7 @@ See the README "Bringing up a new host" section for the full flow. The traps tha
 
 ### Two nixpkgs channels
 
-Stable `nixos-26.05` is the default. `nixpkgs-unstable` is imported inside `hosts/desktop/default.nix` as `pkgs-unstable` (a manually-instantiated import that inherits the system's `nixpkgs.config`). Use `pkgs-unstable.<name>` to pull a single package from unstable. `t3code` is wrapped in a `let` binding in `profiles/desktop.nix` (libstdc++ on `LD_LIBRARY_PATH` for its node-pty prebuild) until nixpkgs#569702 merges.
+Stable `nixos-26.05` is the default. `nixpkgs-unstable` is imported inside `hosts/desktop/default.nix` as `pkgs-unstable` (a manually-instantiated import that inherits the system's `nixpkgs.config`). Use `pkgs-unstable.<name>` to pull a single package from unstable. `t3code` is wrapped in a `let` binding in `profiles/desktop.nix` (libstdc++ on `LD_LIBRARY_PATH` for its node-pty prebuild) until nixpkgs#569702 merges. The same binding patches the server's hardcoded 30-day paired-client session lifetime (`DEFAULT_SESSION_TTL`) to ~100 years by mirroring the cached unwrapped output and editing the bundled `.mjs` (no source rebuild); the build fails loudly if a t3code update changes that line.
 
 ### home-manager sharing
 

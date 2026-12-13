@@ -22,15 +22,58 @@ let
   # the desktop window never appears. Wrap the launchers with the C++ runtime
   # on LD_LIBRARY_PATH until nixpkgs#569702 (patchelf fix) lands; drop this
   # then. Re-wrapping the symlinkJoin avoids rebuilding t3code from source.
-  t3code = pkgs-unstable.t3code.overrideAttrs (old: {
-    buildCommand = old.buildCommand + ''
-      for program in "$out/bin"/*; do
-        wrapProgram "$program" --prefix LD_LIBRARY_PATH : ${
-          pkgs-unstable.lib.makeLibraryPath [ pkgs-unstable.stdenv.cc.cc.lib ]
-        }
-      done
-    '';
-  });
+  #
+  # The server also hardcodes a 30-day lifetime for paired-client sessions
+  # (DEFAULT_SESSION_TTL; no flag or setting), after which the app/phone shows
+  # "nixos is offline ... did not accept this device" and has to be re-paired.
+  # Bump it to ~100 years. Rather than rebuild t3code from source, mirror the
+  # cached unwrapped output with symlinks, make the server's top-level .mjs
+  # bundles real (patched) copies -- Node resolves imports from a module's
+  # realpath, so they must all live in the same real dir -- and repoint
+  # bin/t3 at them. Only sessions issued after this lands get the long TTL.
+  t3codeUnwrapped = pkgs-unstable.t3code.unwrapped;
+  t3codeUnwrappedLongSessions =
+    pkgs-unstable.runCommand "t3code-unwrapped-${t3codeUnwrapped.version}-long-sessions"
+      {
+        nativeBuildInputs = [
+          pkgs-unstable.makeBinaryWrapper
+          pkgs-unstable.lndir
+        ];
+        inherit (t3codeUnwrapped) version meta passthru;
+      }
+      ''
+        mkdir -p $out
+        lndir -silent ${t3codeUnwrapped} $out
+        dist=$out/libexec/t3code/apps/server/dist
+        for f in $dist/*.mjs; do
+          cp --remove-destination "$(readlink "$f")" "$f"
+          chmod u+w "$f"
+        done
+        files=$(grep -l 'const DEFAULT_SESSION_TTL = days(30);' $dist/*.mjs || true)
+        if [ -z "$files" ]; then
+          echo "t3code: DEFAULT_SESSION_TTL = days(30) not found; update the patch" >&2
+          exit 1
+        fi
+        sed -i 's/const DEFAULT_SESSION_TTL = days(30);/const DEFAULT_SESSION_TTL = days(36500);/' $files
+        rm $out/bin/t3
+        makeWrapper ${lib.getExe pkgs-unstable.nodejs_26} $out/bin/t3 \
+          --add-flags $dist/bin.mjs
+      '';
+  t3code =
+    (pkgs-unstable.t3code.override {
+      t3code-unwrapped = t3codeUnwrappedLongSessions;
+      # Keep the cached sidecar (it'd otherwise be rebuilt against the patched input).
+      t3code-resource-monitor = pkgs-unstable.t3code.resourceMonitor;
+    }).overrideAttrs
+      (old: {
+        buildCommand = old.buildCommand + ''
+          for program in "$out/bin"/*; do
+            wrapProgram "$program" --prefix LD_LIBRARY_PATH : ${
+              pkgs-unstable.lib.makeLibraryPath [ pkgs-unstable.stdenv.cc.cc.lib ]
+            }
+          done
+        '';
+      });
   # OpenAsar for Discord, patched so H.264 videos play. Discord decodes
   # H.264 with an OpenH264 library it downloads into
   # ~/.config/discord/discord_asset_cache/openh264/, and OpenAsar passes that
