@@ -57,7 +57,7 @@ in
         "${modifier}+q" = "kill";
         "${modifier}+Shift+p" = "exec rofi -show drun";
         "${modifier}+Shift+d" = "exec discord";
-        "${modifier}+Shift+f" = "exec floorp";
+        "${modifier}+Shift+f" = "exec librewolf";
         "${modifier}+Shift+n" = "exec $HOME/git/nixos-config/scripts/set-random-wallpaper.sh";
         "${modifier}+Shift+g" = "exec $HOME/git/nixos-config/scripts/picom-grayscale-toggle.sh";
         "${modifier}+Shift+z" = "[class=\"(?i)zathura\"] scratchpad show, move position center";

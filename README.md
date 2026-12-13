@@ -246,7 +246,7 @@ sees the folder empty.
 - `Mod4 + q`: Close window
 - `Mod4 + Shift + p`: Application launcher (rofi)
 - `Mod4 + Shift + d`: Launch Discord
-- `Mod4 + Shift + f`: Launch Floorp browser
+- `Mod4 + Shift + f`: Launch LibreWolf browser
 - `Mod4 + Shift + n`: Change to a random wallpaper
 
 ## License

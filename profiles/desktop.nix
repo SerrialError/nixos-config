@@ -481,7 +481,7 @@ in
     mpv
     nitch
     lutris
-    # floorp-bin is installed by programs.floorp (home/floorp.nix), not here.
+    # librewolf is installed by programs.librewolf (home/librewolf.nix), not here.
     inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default
     clang
     sioyek

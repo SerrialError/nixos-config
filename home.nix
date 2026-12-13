@@ -121,7 +121,7 @@ in
           map
             (t: {
               name = t;
-              value = "floorp.desktop";
+              value = "librewolf.desktop";
             })
             [
               "text/html"

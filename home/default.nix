@@ -3,7 +3,7 @@
 {
   imports = [
     ./alacritty.nix
-    ./floorp.nix
+    ./librewolf.nix
     ./gtk.nix
     ./i3.nix
     ./lf.nix
