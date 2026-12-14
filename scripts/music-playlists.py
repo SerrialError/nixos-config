@@ -1116,7 +1116,15 @@ PLAYLISTS = [
     ("Remixes & Mashups", "remixes, mashups and covers no other playlist took"),
     ("Type Beats & Instrumentals", "instrumentals and producer type beats"),
     ("TikTok Edits", "edit audios, best-part loops and short clips"),
+    ("Christmas", "holiday albums (holiday=christmas / genre) + Christmas singles"),
 ]
+
+# Holiday albums are marked on import with the beets flexible attribute
+# `holiday=christmas` (beet modify -a 'album:...' holiday=christmas); they go
+# only to "Christmas", so the year-round playlists stay jingle-free. Loose
+# singles with Christmas in the title also land there, but keep their other
+# playlists too.
+CHRISTMAS = rx(r"christmas", r"\bxmas\b", r"navidad", r"jingle bell", r"mistletoe")
 
 GENRE_PLAYLIST = {
     "tiktok": "TikTok Edits",
@@ -1209,13 +1217,19 @@ def same_song(a, b):
 def main():
     report = "--report" in sys.argv[1:]
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
-    rows = con.execute("SELECT id, path, artist, title, length FROM items").fetchall()
+    rows = con.execute("SELECT id, path, artist, title, length, genre FROM items").fetchall()
+    holiday = {
+        r[0]
+        for r in con.execute(
+            "SELECT entity_id FROM item_attributes WHERE key = 'holiday' AND value = 'christmas'"
+        )
+    }
 
     members = defaultdict(list)
     unclassified = []
     missing = []
     seen = defaultdict(list)
-    for item_id, raw_path, artist, title, length in rows:
+    for item_id, raw_path, artist, title, length, genre_tag in rows:
         path = Path(raw_path.decode() if isinstance(raw_path, bytes) else raw_path)
         # beets stores paths relative to its library directory.
         path = MUSIC / path
@@ -1228,7 +1242,12 @@ def main():
         if not path.exists():
             missing.append(str(rel))
             continue
+        if item_id in holiday or "christmas" in norm(genre_tag):
+            members["Christmas"].append((norm(artist), norm(title), rel, length or 0))
+            continue
         tags, edit, genre = classify(artist, title, length or 0)
+        if CHRISTMAS.search(norm(title)):
+            tags.add("Christmas")
         for tag in tags:
             members[tag].append((norm(artist), norm(title), rel, length or 0))
         if not edit and genre is None:
