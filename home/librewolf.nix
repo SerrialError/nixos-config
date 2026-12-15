@@ -89,6 +89,12 @@
         "media.gmp-widevinecdm.enabled" = true;
         "media.gmp-gmpopenh264.enabled" = true;
         "media.gmp-manager.updateEnabled" = true;
+
+        # WebGL. LibreWolf gates it behind a per-site "webgl" permission
+        # (patches/webgl-permission.patch) whose prompt is hidden by default,
+        # so pages just see "WebGL is currently disabled". `webgl.disabled` is
+        # already false; turning the permission gate off allows it everywhere.
+        "librewolf.webgl.prompt" = false;
       };
 
       # userChrome is currently empty; the sibling file is a tracked hook for
