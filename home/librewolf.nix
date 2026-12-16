@@ -95,6 +95,14 @@
         # so pages just see "WebGL is currently disabled". `webgl.disabled` is
         # already false; turning the permission gate off allows it everywhere.
         "librewolf.webgl.prompt" = false;
+
+        # Downloads. LibreWolf (via Arkenfox) starts every download in
+        # /tmp/mozilla_<user>0 and leaves files opened from the panel there,
+        # and asks where to save each one. Save straight to ~/Downloads
+        # (folderList 1 = the XDG download dir) without prompting.
+        "browser.download.start_downloads_in_tmp_dir" = false;
+        "browser.download.useDownloadDir" = true;
+        "browser.download.folderList" = 1;
       };
 
       # userChrome is currently empty; the sibling file is a tracked hook for
