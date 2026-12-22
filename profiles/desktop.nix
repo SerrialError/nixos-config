@@ -257,6 +257,18 @@ in
     package = pkgs.docker_29;
   };
   virtualisation.libvirtd.enable = true;
+  # The libvirtd module unconditionally puts pkgs.cloud-hypervisor on the
+  # (socket-activated) Cloud Hypervisor driver's PATH, and nixpkgs marks
+  # cloud-hypervisor-53.1 insecure (GHSA-v7p5-939x-236r), which fails eval.
+  # We only run QEMU guests, so drop it and keep just the systemd default PATH.
+  # Revisit (delete) once nixpkgs ships a fixed cloud-hypervisor.
+  systemd.services.virtchd.path = lib.mkForce [
+    pkgs.coreutils
+    pkgs.findutils
+    pkgs.gnugrep
+    pkgs.gnused
+    config.systemd.package
+  ];
   users.extraGroups.docker.members = [ "connor" ];
 
   # Bluetooth (and xpadneo, which forces it on) is laptop-only
