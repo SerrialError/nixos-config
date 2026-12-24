@@ -621,7 +621,31 @@ in
               # (e.g. a cross-compile-aware wrapper for VEX PROS). Outside a
               # dev shell this falls back to the wrapped clang-tools clangd
               # from home.packages, preserving host-project behavior.
-              cmd = lib.mkForce [ "clangd" ];
+              #
+              # nvim is often started outside the dev shell (from ~, a
+              # launcher, or before direnv loads), which would pick the
+              # global clangd and flood cross-compiled projects with bogus
+              # errors (e.g. 'gnu/stubs-32.h' not found). So when the project
+              # has an allowed .envrc, start clangd via `direnv exec` to get
+              # the project's own clangd regardless of where nvim started.
+              cmd = lib.mkForce (
+                lib.generators.mkLuaInline ''
+                  function(dispatchers, config)
+                    local root = (config and config.root_dir) or vim.fn.getcwd()
+                    local cmd = { "clangd" }
+                    local envroot = vim.fs.root(root, ".envrc")
+                    if envroot and vim.fn.executable("direnv") == 1 then
+                      local res = vim.system({ "direnv", "status", "--json" }, { cwd = envroot, text = true }):wait()
+                      local ok, st = pcall(vim.json.decode, res.stdout or "")
+                      local rc = ok and st and st.state and st.state.foundRC
+                      if rc ~= nil and rc ~= vim.NIL and rc.allowed == 0 then
+                        cmd = { "direnv", "exec", envroot, "clangd" }
+                      end
+                    end
+                    return vim.lsp.rpc.start(cmd, dispatchers, { cwd = root })
+                  end
+                ''
+              );
             };
           };
         };
