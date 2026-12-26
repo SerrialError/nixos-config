@@ -449,6 +449,10 @@ in
       "browser.startup.homepage" = "about:blank";
       # example: enable GPG integration
       "mail.openpgp.enable" = true;
+      # mailto/message handlers are set declaratively via xdg.mimeApps (a
+      # read-only symlink, so "Set as Default" can't stick); skip the
+      # default-client prompt that otherwise shows on every launch.
+      "mail.shell.checkDefaultClient" = false;
     };
     # If you want multiple profiles, you can define them here:
     profiles = {

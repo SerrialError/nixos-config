@@ -8,6 +8,10 @@
 
 let
   modifier = config.xsession.windowManager.i3.config.modifier;
+  isLaptop = osConfig.networking.hostName == "laptop";
+  # Zathura scratchpad size: ~A4 portrait filling the screen height minus
+  # polybar and gaps (desktop 1440p; laptop 1080p, ~1028px usable).
+  zathuraSize = if isLaptop then "720 1010" else "920 1300";
 in
 {
   xsession.windowManager.i3 = {
@@ -35,15 +39,14 @@ in
         commands = [
           # Zathura lives in the scratchpad: any zathura window is captured,
           # floated, sized, and shown; toggle it with $mod+Shift+z.
-          # 920x1300 ~= A4 portrait aspect that fills the 1440p screen height
-          # (minus polybar); "move position center" is explicit because i3's
+          # Sized per host (zathuraSize above); "move position center" is explicit because i3's
           # automatic scratchpad placement drifts off-center here (the primary
           # output is a disconnected port).
           {
             criteria = {
               class = "(?i)zathura";
             };
-            command = "floating enable, resize set 920 1300, move scratchpad, scratchpad show, move position center";
+            command = "floating enable, resize set ${zathuraSize}, move scratchpad, scratchpad show, move position center";
           }
         ];
       };
